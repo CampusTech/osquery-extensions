@@ -78,16 +78,28 @@ func generate(ctx context.Context, _ table.QueryContext) ([]map[string]string, e
 // appSSOState runs app-sso as uid inside their login session: the state is per
 // user, and osqueryd runs as root outside any session.
 func appSSOState(ctx context.Context, uid string) ([]byte, error) {
+	args, err := appSSOArgs(strconv.Itoa(os.Geteuid()), uid)
+	if err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, cmdTimeout)
 	defer cancel()
-
-	args := []string{"/usr/bin/app-sso", "platform", "-s"}
-	if os.Geteuid() == 0 {
-		args = append([]string{"/bin/launchctl", "asuser", uid, "/usr/bin/sudo", "-n", "-H", "-u", "#" + uid}, args...)
-	}
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	cmd.WaitDelay = time.Second // don't wait on grandchildren holding stdout
 	return cmd.Output()
+}
+
+// appSSOArgs returns the command for euid to read uid's state. Only root can
+// read another user's; anyone else would get their own state labelled as uid's.
+func appSSOArgs(euid, uid string) ([]string, error) {
+	args := []string{"/usr/bin/app-sso", "platform", "-s"}
+	switch euid {
+	case uid:
+		return args, nil
+	case "0":
+		return append([]string{"/bin/launchctl", "asuser", uid, "/usr/bin/sudo", "-n", "-H", "-u", "#" + uid}, args...), nil
+	}
+	return nil, fmt.Errorf("uid %s can't read the state of console user %s; run as root", euid, uid)
 }
 
 var tokensRe = regexp.MustCompile(`(?m)^SSO Tokens:\nReceived:\n(\S+)\nExpiration:\n(\S+)`)

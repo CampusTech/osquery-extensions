@@ -148,3 +148,16 @@ Login Configuration:
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+func TestAppSSOArgs(t *testing.T) {
+	for _, tc := range []struct{ euid, want string }{
+		{"501", "/usr/bin/app-sso platform -s"},
+		{"0", "/bin/launchctl asuser 501 /usr/bin/sudo -n -H -u #501 /usr/bin/app-sso platform -s"},
+		{"502", ""}, // another user: must not report their state as 501's
+	} {
+		args, err := appSSOArgs(tc.euid, "501")
+		if got := strings.Join(args, " "); got != tc.want || (err != nil) != (tc.want == "") {
+			t.Errorf("euid %s: got %q, %v; want %q", tc.euid, got, err, tc.want)
+		}
+	}
+}

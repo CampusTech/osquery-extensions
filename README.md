@@ -39,6 +39,35 @@ wrapper registers **only** `dot1x`, because fleetd already bundles the other
 macadmins tables and loading the full macadmins extension would collide with
 them. Delete this extension once a fleetd release ships `dot1x` itself.
 
+### `platform_sso`
+
+Exposes a `platform_sso` table with the console user's Platform SSO state, parsed
+from `app-sso platform -s`. One row per Mac; no rows when nobody is logged in.
+
+```sql
+SELECT username, registration_completed, account_display_name, user_state FROM platform_sso;
+-- jdoe | 1 | Okta Verify | POUserStateNormal (0)
+
+-- Fleet policy: device and user are both registered with Okta
+SELECT 1 FROM platform_sso
+WHERE extension_identifier = 'com.okta.mobile.auth-service-extension'
+  AND registration_completed = 1 AND user_state LIKE 'POUserStateNormal%';
+
+-- Anything without its own column is in device_config, login_config or user_config
+SELECT json_extract(device_config, '$.fileVaultPolicy') FROM platform_sso;
+```
+
+- `registration_completed = 0` with a NULL `extension_identifier` means Platform
+  SSO isn't configured; with an identifier, it is configured but not registered.
+- macOS masks `login_user_name` (`j***@example.com`).
+- Key material (`_`-prefixed keys), `deviceContext`, IdP-defined `custom*` values
+  and claims, and credential, secret and pre-shared-key fields are dropped from
+  the JSON at any depth.
+
+fleetd's built-in `app_sso_platform` table requires a Kerberos realm and returns
+nothing for Okta. Consider dropping this extension once
+[fleetdm/fleet#52487](https://github.com/fleetdm/fleet/issues/52487) ships.
+
 ### `touchid` — moved upstream
 
 The `touchid_system_config` and `touchid_user_config` tables now live in

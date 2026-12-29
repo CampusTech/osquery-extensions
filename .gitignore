@@ -4,6 +4,7 @@
 # Extensionless build outputs (e.g. `go build -o mac_enclosure_color`)
 /mac_enclosure_color/mac_enclosure_color
 /dot1x/dot1x
+/platform_sso/platform_sso
 
 # Go build artifacts
 /bin/

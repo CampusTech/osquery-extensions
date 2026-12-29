@@ -21,6 +21,6 @@ jobs:
           cache-dependency-path: "*/go.sum"
       - name: vet and test
         run: |
-          for m in extserver dot1x mac_enclosure_color; do
+          for m in extserver dot1x mac_enclosure_color platform_sso; do
             (cd "$m" && go vet ./... && go test -race ./...)
           done

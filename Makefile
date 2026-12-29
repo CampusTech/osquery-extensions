@@ -1,6 +1,6 @@
 .PHONY: all build test clean
 
-EXTENSIONS := mac_enclosure_color dot1x
+EXTENSIONS := mac_enclosure_color dot1x platform_sso
 
 all: build
 

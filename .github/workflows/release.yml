@@ -106,3 +106,54 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           gh release upload "$RELEASE_TAG" dot1x.ext --clobber
+
+  # platform_sso ships a universal (arm64 + amd64) binary.
+  platform_sso:
+    name: build platform_sso
+    runs-on: macos-latest
+    permissions:
+      contents: write # required to upload release assets
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: platform_sso/go.mod
+          cache-dependency-path: platform_sso/go.sum
+
+      - name: Build (arm64)
+        working-directory: platform_sso
+        env:
+          CGO_ENABLED: "1"
+          GOOS: darwin
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          GOARCH: arm64
+        run: |
+          go build -trimpath -ldflags="-s -w -X main.version=${RELEASE_TAG#v}" -o ../platform_sso.arm64.ext .
+
+      - name: Build (amd64)
+        working-directory: platform_sso
+        env:
+          CGO_ENABLED: "1"
+          GOOS: darwin
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          GOARCH: amd64
+        run: |
+          go build -trimpath -ldflags="-s -w -X main.version=${RELEASE_TAG#v}" -o ../platform_sso.amd64.ext .
+
+      - name: Create universal binary
+        run: |
+          lipo -create -output platform_sso.ext \
+            platform_sso.arm64.ext \
+            platform_sso.amd64.ext
+          file platform_sso.ext
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" platform_sso.ext --clobber

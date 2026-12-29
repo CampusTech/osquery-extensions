@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -80,7 +81,7 @@ func TestParseState(t *testing.T) {
 			"last_login_date":           "2026-12-29T02:11:43Z",
 			"tokens_received":           "2026-12-29T02:11:43Z",
 			"tokens_expiration":         "2026-12-29T02:16:43Z",
-			"device_config":             `{"accountDisplayName":"Okta Verify","extensionIdentifier":"com.okta.mobile.auth-service-extension","extensionTeamIdentifier":"B7F62B65BN","loginFrequency":28800,"loginType":"POLoginTypeUserSecureEnclaveKey (2)","registrationCompleted":true,"temporaryAccountCredentials":{}}`,
+			"device_config":             `{"accountDisplayName":"Okta Verify","extensionIdentifier":"com.okta.mobile.auth-service-extension","extensionTeamIdentifier":"B7F62B65BN","loginFrequency":28800,"loginType":"POLoginTypeUserSecureEnclaveKey (2)","registrationCompleted":true}`,
 			"login_config":              `{"clientID":"0oaexample","issuer":"https://login.example.com"}`,
 			"user_config":               `{"lastLoginDate":"2026-12-29T02:11:43Z","state":"POUserStateNormal (0)","userLoginConfiguration":{"loginUserName":"j***@example.com"}}`,
 		}},
@@ -117,5 +118,29 @@ func TestParseStateRejectsUnknownFormat(t *testing.T) {
 		if row, err := parseState([]byte(in)); err == nil {
 			t.Errorf("parseState(%.30q) = %v, want error", in, row)
 		}
+	}
+}
+
+func TestSectionDropsSecrets(t *testing.T) {
+	got, err := section([]byte(`
+Login Configuration:
+ {
+  "deviceContext" : "x",
+  "temporaryAccountCredentials" : { "user" : "x" },
+  "customLoginRequestValues" : { "client_id" : "keep", "client_secret" : "x" },
+  "list" : [ { "_keyData" : "x", "loginPreSharedKey" : "x", "realm" : "keep" } ],
+  "invalidCredentialPredicate" : "keep"
+}
+`), "Login Configuration")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"customLoginRequestValues":   map[string]any{"client_id": "keep"},
+		"list":                       []any{map[string]any{"realm": "keep"}},
+		"invalidCredentialPredicate": "keep",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

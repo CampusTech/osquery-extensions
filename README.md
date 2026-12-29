@@ -60,7 +60,8 @@ SELECT json_extract(device_config, '$.fileVaultPolicy') FROM platform_sso;
 - `registration_completed = 0` with a NULL `extension_identifier` means Platform
   SSO isn't configured; with an identifier, it is configured but not registered.
 - macOS masks `login_user_name` (`j***@example.com`).
-- Key material (`_`-prefixed keys) and `deviceContext` are dropped from the JSON.
+- Key material (`_`-prefixed keys), `deviceContext`, and credential, secret and
+  pre-shared-key fields are dropped from the JSON at any depth.
 
 fleetd's built-in `app_sso_platform` table requires a Kerberos realm and returns
 nothing for Okta. Consider dropping this extension once

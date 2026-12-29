@@ -11,7 +11,6 @@ import (
 	"os/user"
 	"regexp"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -150,9 +149,8 @@ func parseState(out []byte) (map[string]string, error) {
 }
 
 // section decodes the JSON object under "<name>:". It returns nil for "(null)"
-// and an error if the heading is missing, i.e. Apple changed the format. Key
-// material ("_"-prefixed) and the opaque deviceContext blob are dropped so they
-// don't end up in Fleet or query logs.
+// and an error if the heading is missing, i.e. Apple changed the format.
+// Sensitive keys are dropped so they don't end up in Fleet or query logs.
 func section(out []byte, name string) (map[string]any, error) {
 	_, rest, ok := bytes.Cut(out, []byte("\n"+name+":\n"))
 	if !ok {
@@ -168,10 +166,30 @@ func section(out []byte, name string) (map[string]any, error) {
 	if err := dec.Decode(&cfg); err != nil {
 		return nil, fmt.Errorf("parsing %q: %w", name, err)
 	}
-	for k := range cfg {
-		if strings.HasPrefix(k, "_") || k == "deviceContext" {
-			delete(cfg, k)
+	redact(cfg)
+	return cfg, nil
+}
+
+// sensitiveKey matches keys whose values may hold secrets or key material.
+//
+// ponytail: denylist, so new non-secret Apple keys show up without a release;
+// extend it if a future macOS adds a secret under a name it misses.
+var sensitiveKey = regexp.MustCompile(`(?i)^_|^deviceContext$|credentials$|secret|preSharedKey|psk$`)
+
+// redact deletes sensitive keys from v at any depth.
+func redact(v any) {
+	switch v := v.(type) {
+	case map[string]any:
+		for k, child := range v {
+			if sensitiveKey.MatchString(k) {
+				delete(v, k)
+			} else {
+				redact(child)
+			}
+		}
+	case []any:
+		for _, child := range v {
+			redact(child)
 		}
 	}
-	return cfg, nil
 }

@@ -127,7 +127,10 @@ Login Configuration:
  {
   "deviceContext" : "x",
   "temporaryAccountCredentials" : { "user" : "x" },
-  "customLoginRequestValues" : { "client_id" : "keep", "client_secret" : "x" },
+  "customLoginRequestValues" : { "password" : "x" },
+  "customKeyRequestHeaderClaims" : [ { "name" : "token", "value" : "x" } ],
+  "nested" : { "client_id" : "keep", "client_secret" : "x" },
+  "tokenEndpointURL" : "keep",
   "list" : [ { "_keyData" : "x", "loginPreSharedKey" : "x", "realm" : "keep" } ],
   "invalidCredentialPredicate" : "keep"
 }
@@ -136,7 +139,8 @@ Login Configuration:
 		t.Fatal(err)
 	}
 	want := map[string]any{
-		"customLoginRequestValues":   map[string]any{"client_id": "keep"},
+		"nested":                     map[string]any{"client_id": "keep"},
+		"tokenEndpointURL":           "keep",
 		"list":                       []any{map[string]any{"realm": "keep"}},
 		"invalidCredentialPredicate": "keep",
 	}

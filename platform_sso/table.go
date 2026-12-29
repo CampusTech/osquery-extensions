@@ -170,11 +170,13 @@ func section(out []byte, name string) (map[string]any, error) {
 	return cfg, nil
 }
 
-// sensitiveKey matches keys whose values may hold secrets or key material.
+// sensitiveKey matches keys whose values may hold secrets or key material,
+// including the free-form custom*Values/custom*Claims maps an IdP can put
+// anything in.
 //
 // ponytail: denylist, so new non-secret Apple keys show up without a release;
 // extend it if a future macOS adds a secret under a name it misses.
-var sensitiveKey = regexp.MustCompile(`(?i)^_|^deviceContext$|credentials$|secret|preSharedKey|psk$`)
+var sensitiveKey = regexp.MustCompile(`(?i)^_|^custom.*(values|claims)$|^deviceContext$|credentials$|secret|preSharedKey|psk$`)
 
 // redact deletes sensitive keys from v at any depth.
 func redact(v any) {
